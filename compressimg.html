@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Judul akan diatur oleh JS -->
+    <title>Kompresor Gambar - partnerbisnis</title>
+    <!-- Memuat Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat Google Font (Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Mengatur font default ke Inter */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Latar belakang abu-abu muda */
+        }
+        
+        /* Style untuk Dropzone */
+        #dropzone {
+            border: 3px dashed #d1d5db; /* border-gray-300 */
+            transition: border-color 0.2s, background-color 0.2s;
+        }
+        #dropzone.dragover {
+            border-color: #3b82f6; /* border-blue-500 */
+            background-color: #eff6ff; /* bg-blue-50 */
+        }
+        
+        /* Style untuk kartu file */
+        .file-card {
+            background: white;
+            border-radius: 0.75rem; /* rounded-xl */
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            padding: 1rem;
+            display: grid;
+            grid-template-columns: 100px 1fr;
+            gap: 1rem;
+            align-items: center;
+        }
+        
+        .file-card img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 0.5rem; /* rounded-lg */
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 py-12">
+
+    <!-- Kontainer Utama -->
+    <div class="max-w-6xl w-full mx-auto space-y-8">
+        
+        <!-- Header: Judul dan Dropdown Bahasa -->
+        <header class="flex justify-between items-start">
+            <div>
+                <h1 id="app-title" data-translate="title" class="text-3xl font-bold text-gray-800"></h1>
+                <p id="app-subtitle" data-translate="subtitle" class="text-gray-500 mt-2"></p>
+            </div>
+            <div>
+                <select id="language-select" class="p-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="id">Bahasa Indonesia</option>
+                    <option value="en">English</option>
+                    <option value="zh">中文 (Mandarin)</option>
+                </select>
+            </div>
+        </header>
+
+        <!-- Panel Kontrol Utama -->
+        <div class="bg-white rounded-2xl shadow-xl p-8">
+            <!-- 1. Area Upload -->
+            <input type="file" id="file-input" class="hidden" multiple accept="image/png, image/jpeg, image/webp">
+            <label for="file-input" id="dropzone" class="w-full h-48 flex flex-col justify-center items-center rounded-2xl cursor-pointer text-center p-4">
+                <svg class="w-12 h-12 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l-3 3m3-3l3 3m4.5 6A9 9 0 1112 3v1m0 18a9 9 0 005.66-1.55M12 21a9 9 0 01-5.66-1.55m11.32 0a9 9 0 00-5.66 1.55m-5.66 0a9 9 0 015.66 1.55m0 0V3m0 0A9 9 0 003.34 7.76l1.26.126m10.28 0a9 9 0 01-10.28 0M3.34 7.76a9 9 0 0017.32 0l-1.26-.126m-14.8 0A9 9 0 013.34 7.76z" /></svg>
+                <p class="mt-2 text-lg font-semibold text-gray-700" data-translate="dropzoneTitle"></p>
+                <p class="text-sm text-gray-500" data-translate="dropzoneDesc"></p>
+            </label>
+
+            <!-- 2. Kontrol Global (Opsional, saat ini di-set per file) -->
+
+            <!-- 3. Tombol Aksi Utama -->
+            <div class="flex flex-col md:flex-row gap-4 mt-6">
+                <button id="compress-btn" class="w-full md:w-1/2 bg-blue-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg hover:bg-blue-700 transition duration-300 text-lg" disabled>
+                    <span data-translate="compressBtn"></span> (<span id="file-count">0</span>)
+                </button>
+                <button id="download-zip-btn" class="w-full md:w-1/2 bg-green-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg hover:bg-green-700 transition duration-300 text-lg" disabled>
+                    <span data-translate="downloadZipBtn"></span>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Daftar File yang Diunggah -->
+        <div id="file-list-container" class="space-y-4">
+            <!-- Kartu file akan ditambahkan di sini oleh JS -->
+        </div>
+
+        <!-- Footer Branding -->
+        <footer class="text-center text-xs text-gray-400 pt-6 border-t border-gray-100 mt-6">
+            <span data-translate="footerText"></span> <a href="#" class="text-blue-600 hover:underline">partnerbisnis</a>
+        </footer>
+    </div>
+
+    <!-- Library JSZip (untuk membuat .zip) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- Penyimpanan Teks Terjemahan ---
+            const translations = {
+                'id': {
+                    title: "Kompresor Gambar Advanced",
+                    subtitle: "Kompres, ubah ukuran, dan konversi gambar Anda.",
+                    dropzoneTitle: "Tarik & Lepas file di sini",
+                    dropzoneDesc: "atau klik untuk memilih file (PNG, JPG, WEBP)",
+                    compressBtn: "Kompres Semua",
+                    downloadZipBtn: "Unduh .zip",
+                    qualityLabel: "Kualitas",
+                    formatLabel: "Format",
+                    maxWidthLabel: "Lebar Maks (px)",
+                    originalSize: "Asli",
+                    compressedSize: "Baru",
+                    processing: "Memproses...",
+                    processed: "Selesai",
+                    footerText: "Alat oleh",
+                },
+                'en': {
+                    title: "Advanced Image Compressor",
+                    subtitle: "Compress, resize, and convert your images.",
+                    dropzoneTitle: "Drag & Drop files here",
+                    dropzoneDesc: "or click to select files (PNG, JPG, WEBP)",
+                    compressBtn: "Compress All",
+                    downloadZipBtn: "Download .zip",
+                    qualityLabel: "Quality",
+                    formatLabel: "Format",
+                    maxWidthLabel: "Max Width (px)",
+                    originalSize: "Original",
+                    compressedSize: "New",
+                    processing: "Processing...",
+                    processed: "Done",
+                    footerText: "Tool by",
+                },
+                'zh': {
+                    title: "高级图像压缩器", // Gāojí túxiàng yāsuō qì
+                    subtitle: "压缩、调整大小和转换您的图像。", // Yāsuō, tiáozhěng dàxiǎo hé zhuǎnhuàn nín de túxiàng.
+                    dropzoneTitle: "拖放文件到这里", // Tuō fàng wénjiàn dào zhèlǐ
+                    dropzoneDesc: "或点击选择文件 (PNG, JPG, WEBP)", // Huò diǎnjī xuǎnzé wénjiàn
+                    compressBtn: "全部压缩", // Quánbù yāsuō
+                    downloadZipBtn: "下载 .zip", // Xiàzài .zip
+                    qualityLabel: "质量", // Zhìliàng
+                    formatLabel: "格式", // Géshì
+                    maxWidthLabel: "最大宽度 (px)", // Zuìdà kuāndù
+                    originalSize: "原始", // Yuánshǐ
+                    compressedSize: "新的", // Xīn de
+                    processing: "处理中...", // Chǔlǐ zhōng...
+                    processed: "完成", // Wánchéng
+                    footerText: "工具由", // Gōngjù yóu
+                }
+            };
+            
+            // --- Elemen DOM ---
+            const languageSelect = document.getElementById('language-select');
+            const fileInput = document.getElementById('file-input');
+            const dropzone = document.getElementById('dropzone');
+            const fileListContainer = document.getElementById('file-list-container');
+            const compressBtn = document.getElementById('compress-btn');
+            const downloadZipBtn = document.getElementById('download-zip-btn');
+            const fileCountEl = document.getElementById('file-count');
+            
+            let currentLang = 'id';
+            let fileQueue = []; // Menyimpan file asli
+            let processedBlobs = []; // Menyimpan blob yang sudah dikompres
+
+            // --- Fungsi ---
+
+            /**
+             * Mengatur bahasa pada UI
+             */
+            function setLanguage(lang) {
+                currentLang = lang;
+                const langData = translations[lang];
+                document.title = `${langData.title} - partnerbisnis`;
+                
+                document.querySelectorAll('[data-translate]').forEach(el => {
+                    el.textContent = langData[el.dataset.translate] || el.textContent;
+                });
+                
+                // Set placeholder (jika ada)
+                // e.g., document.getElementById('my-input').placeholder = langData.myPlaceholder;
+            }
+
+            /**
+             * Menangani file yang dipilih atau di-drop
+             */
+            function handleFiles(files) {
+                processedBlobs = [];
+                downloadZipBtn.disabled = true;
+                
+                for (const file of files) {
+                    if (!file.type.startsWith('image/')) continue;
+                    
+                    const fileId = `file-${Date.now()}-${Math.random()}`;
+                    const fileObject = {
+                        id: fileId,
+                        file: file,
+                        settings: {
+                            quality: 0.75, // Default 75%
+                            format: file.type === 'image/png' ? 'image/webp' : 'image/jpeg',
+                            maxWidth: ''
+                        }
+                    };
+                    fileQueue.push(fileObject);
+                    createFileCard(fileObject);
+                }
+                updateFileCount();
+            }
+            
+            /**
+             * Membuat kartu UI untuk setiap file
+             */
+            function createFileCard(fileObject) {
+                const langData = translations[currentLang];
+                const card = document.createElement('div');
+                card.id = fileObject.id;
+                card.className = 'file-card';
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    card.innerHTML = `
+                        <img src="${e.target.result}" alt="${fileObject.file.name}">
+                        <div class="flex-grow space-y-3">
+                            <p class="font-semibold text-gray-800 truncate" title="${fileObject.file.name}">${fileObject.file.name}</p>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <!-- Kualitas -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-600">${langData.qualityLabel} (<span class="quality-val">75</span>%)</label>
+                                    <input type="range" min="0.1" max="1" step="0.05" value="0.75" class="w-full quality-slider">
+                                </div>
+                                <!-- Format -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-600">${langData.formatLabel}</label>
+                                    <select class="w-full p-1 border border-gray-300 rounded-md format-select">
+                                        <option value="image/jpeg" ${fileObject.settings.format === 'image/jpeg' ? 'selected' : ''}>JPEG</option>
+                                        <option value="image/png" ${fileObject.settings.format === 'image/png' ? 'selected' : ''}>PNG</option>
+                                        <option value="image/webp" ${fileObject.settings.format === 'image/webp' ? 'selected' : ''}>WEBP</option>
+                                    </select>
+                                </div>
+                                <!-- Lebar Maks -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-600">${langData.maxWidthLabel}</label>
+                                    <input type="number" min="0" placeholder="Otomatis" class="w-full p-1 border border-gray-300 rounded-md max-width-input">
+                                </div>
+                            </div>
+                            <!-- Hasil -->
+                            <div class="flex justify-between items-center text-sm">
+                                <span class="text-gray-500">${langData.originalSize}: <strong>${(fileObject.file.size / 1024).toFixed(1)} KB</strong></span>
+                                <span class="status-text text-blue-600 font-semibold">${langData.compressedSize}: <strong>---</strong></span>
+                                <div class="spinner hidden"></div>
+                            </div>
+                        </div>
+                    `;
+                    fileListContainer.appendChild(card);
+                    
+                    // Tambah listener untuk input di kartu ini
+                    card.querySelector('.quality-slider').addEventListener('input', (e) => {
+                        fileObject.settings.quality = parseFloat(e.target.value);
+                        card.querySelector('.quality-val').textContent = Math.round(e.target.value * 100);
+                    });
+                    card.querySelector('.format-select').addEventListener('change', (e) => {
+                        fileObject.settings.format = e.target.value;
+                    });
+                    card.querySelector('.max-width-input').addEventListener('input', (e) => {
+                        fileObject.settings.maxWidth = e.target.value ? parseInt(e.target.value, 10) : '';
+                    });
+                };
+                reader.readAsDataURL(fileObject.file);
+            }
+            
+            /**
+             * Memperbarui hitungan file
+             */
+            function updateFileCount() {
+                fileCountEl.textContent = fileQueue.length;
+                compressBtn.disabled = fileQueue.length === 0;
+            }
+
+            /**
+             * Fungsi Inti: Mengompres satu gambar
+             */
+            function compressImage(file, settings) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            const canvas = document.createElement('canvas');
+                            const ctx = canvas.getContext('2d');
+                            
+                            let width = img.width;
+                            let height = img.height;
+                            
+                            // Logika Resize
+                            if (settings.maxWidth && width > settings.maxWidth) {
+                                height = (settings.maxWidth / width) * height;
+                                width = settings.maxWidth;
+                            }
+                            
+                            canvas.width = width;
+                            canvas.height = height;
+                            
+                            // Gambar ke canvas (ini penting untuk konversi format)
+                            ctx.drawImage(img, 0, 0, width, height);
+                            
+                            // Ekspor dari canvas
+                            canvas.toBlob((blob) => {
+                                resolve(blob);
+                            }, settings.format, settings.quality);
+                        };
+                        img.onerror = reject;
+                        img.src = e.target.result;
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            /**
+             * Menangani klik tombol "Kompres Semua"
+             */
+            async function handleCompressAll() {
+                compressBtn.disabled = true;
+                processedBlobs = [];
+                
+                const langData = translations[currentLang];
+                
+                for (const fileObject of fileQueue) {
+                    const card = document.getElementById(fileObject.id);
+                    const statusText = card.querySelector('.status-text');
+                    const spinner = card.querySelector('.spinner');
+                    
+                    statusText.textContent = langData.processing;
+                    spinner.classList.remove('hidden');
+                    
+                    try {
+                        const blob = await compressImage(fileObject.file, fileObject.settings);
+                        
+                        // Buat nama file baru
+                        const oldName = fileObject.file.name;
+                        const extension = fileObject.settings.format.split('/')[1];
+                        const newName = `${oldName.substring(0, oldName.lastIndexOf('.'))}.${extension}`;
+                        
+                        processedBlobs.push({ name: newName, blob: blob });
+                        
+                        statusText.innerHTML = `${langData.compressedSize}: <strong>${(blob.size / 1024).toFixed(1)} KB</strong>`;
+                    } catch (err) {
+                        console.error("Gagal kompres:", err);
+                        statusText.textContent = "Error";
+                        statusText.classList.add('text-red-600');
+                    } finally {
+                        spinner.classList.add('hidden');
+                    }
+                }
+                
+                if (processedBlobs.length > 0) {
+                    downloadZipBtn.disabled = false;
+                }
+                compressBtn.disabled = false;
+            }
+
+            /**
+             * Menangani tombol "Unduh .zip"
+             */
+            function handleDownloadZip() {
+                const zip = new JSZip();
+                
+                processedBlobs.forEach(file => {
+                    zip.file(file.name, file.blob);
+                });
+                
+                zip.generateAsync({ type: "blob" })
+                    .then(content => {
+                        const a = document.createElement('a');
+                        a.href = URL.createObjectURL(content);
+                        a.download = `partnerbisnis_compressed_images.zip`;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                    });
+            }
+
+            // --- Event Listeners ---
+            
+            languageSelect.addEventListener('change', (e) => {
+                setLanguage(e.target.value);
+            });
+            
+            // Listener Dropzone
+            dropzone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropzone.classList.add('dragover');
+            });
+            dropzone.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('dragover');
+            });
+            dropzone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('dragover');
+                handleFiles(e.dataTransfer.files);
+            });
+            fileInput.addEventListener('change', (e) => {
+                handleFiles(e.target.files);
+            });
+            
+            // Listener Tombol Aksi
+            compressBtn.addEventListener('click', handleCompressAll);
+            downloadZipBtn.addEventListener('click', handleDownloadZip);
+
+            // --- Inisialisasi ---
+            setLanguage(currentLang); // Atur bahasa default saat memuat
+        });
+    </script>
+
+</body>
+</html>
